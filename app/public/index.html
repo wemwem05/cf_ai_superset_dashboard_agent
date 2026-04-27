@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Superset Agent</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root { --bg:#0e1116; --panel:#161b22; --border:#262d36; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --ok:#3fb950; --err:#f85149; }
+      * { box-sizing: border-box; }
+      body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+      .wrap { max-width: 880px; margin: 0 auto; padding: 1.5rem 1rem 6rem; }
+      h1 { font-size: 1.1rem; margin: 0 0 1rem; color: var(--muted); font-weight: 500; }
+      h1 b { color: var(--text); }
+      .msg { padding: .75rem 1rem; border-radius: 8px; margin-bottom: .75rem; border:1px solid var(--border); background:var(--panel); }
+      .msg.user { background:#1f2530; }
+      .msg .who { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: .35rem; }
+      .msg .body { white-space: pre-wrap; word-wrap: break-word; }
+      .steps { margin-top: .5rem; padding-left: 0; list-style: none; font-size: .85rem; }
+      .steps li { padding: .15rem 0; color: var(--muted); }
+      .steps li .mark { display:inline-block; width: 1.2rem; }
+      .steps li.ok .mark { color: var(--ok); }
+      .steps li.err .mark { color: var(--err); }
+      .steps li code { color: var(--text); }
+      a { color: var(--accent); }
+      form { position: fixed; bottom: 0; left: 0; right: 0; padding: 1rem; background: linear-gradient(transparent, var(--bg) 30%); }
+      .formInner { max-width: 880px; margin: 0 auto; display: flex; gap: .5rem; }
+      input { flex:1; padding:.65rem .85rem; background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:8px; font:inherit; }
+      input:focus { outline:none; border-color: var(--accent); }
+      button { padding: 0 1.25rem; background: var(--accent); color: #08111d; font: inherit; font-weight: 600; border: 0; border-radius: 8px; cursor: pointer; }
+      button:disabled { opacity: .5; cursor: not-allowed; }
+      .dash { margin-top: .5rem; padding: .5rem .75rem; background:#0c2a4d; border-left: 3px solid var(--accent); border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Cloudflare Agent → <b>Apache Superset</b> dashboards</h1>
+      <div id="log"></div>
+    </div>
+    <form id="f">
+      <div class="formInner">
+        <input id="m" placeholder="e.g. build a dashboard from video_game_sales showing top platforms" autofocus autocomplete="off" />
+        <button id="send">Send</button>
+      </div>
+    </form>
+    <script>
+      const log = document.getElementById("log");
+      const f = document.getElementById("f");
+      const m = document.getElementById("m");
+      const send = document.getElementById("send");
+      const session = "demo-" + Math.random().toString(36).slice(2, 8);
+
+      function addMsg(who, body, extras = {}) {
+        const div = document.createElement("div");
+        div.className = "msg " + who;
+        div.innerHTML = `<div class="who">${who}</div><div class="body"></div>`;
+        div.querySelector(".body").textContent = body;
+        if (extras.steps && extras.steps.length) {
+          const ul = document.createElement("ul");
+          ul.className = "steps";
+          for (const s of extras.steps) {
+            const li = document.createElement("li");
+            li.className = s.ok ? "ok" : "err";
+            li.innerHTML = `<span class="mark">${s.ok ? "✓" : "✗"}</span><code>${s.tool}</code> — ${s.summary}`;
+            ul.appendChild(li);
+          }
+          div.appendChild(ul);
+        }
+        if (extras.dashboardUrl) {
+          const d = document.createElement("div");
+          d.className = "dash";
+          d.innerHTML = `Open dashboard: <a href="${extras.dashboardUrl}" target="_blank" rel="noopener">${extras.dashboardUrl}</a>`;
+          div.appendChild(d);
+        }
+        log.appendChild(div);
+        window.scrollTo(0, document.body.scrollHeight);
+        return div;
+      }
+
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const text = m.value.trim();
+        if (!text) return;
+        m.value = "";
+        send.disabled = true;
+        addMsg("user", text);
+        const pending = addMsg("agent", "thinking...");
+        try {
+          const r = await fetch("/api/chat?session=" + encodeURIComponent(session), {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ message: text }),
+          });
+          const j = await r.json();
+          pending.remove();
+          addMsg("agent", j.reply || "(no reply)", { steps: j.steps, dashboardUrl: j.dashboardUrl });
+        } catch (err) {
+          pending.querySelector(".body").textContent = "error: " + err.message;
+        } finally {
+          send.disabled = false;
+          m.focus();
+        }
+      };
+    </script>
+  </body>
+</html>

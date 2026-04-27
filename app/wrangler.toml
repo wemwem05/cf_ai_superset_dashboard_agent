@@ -1,0 +1,30 @@
+name = "superset-agent"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+[observability]
+enabled = true
+
+# Workers AI binding — exposes env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", { ... })
+[ai]
+binding = "AI"
+
+# Durable Object that holds per-session agent state (chat history + dashboard plan).
+# We declare the class here; we'll implement it in src/agent.ts.
+[[durable_objects.bindings]]
+name = "AGENT"
+class_name = "Agent"
+
+# DOs need a "migration" so Cloudflare knows the class exists. v1 = first time we add it.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Agent"]
+
+# Static chat UI served from the same Worker via the assets binding.
+# Wrangler serves files from ./public on every request whose path matches a file there.
+# Anything that doesn't match a file falls through to the Worker fetch handler.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"

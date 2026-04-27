@@ -1,0 +1,14 @@
+# Apache Superset clone 
+superset/
+
+node_modules/
+**/node_modules/
+app/worker-configuration.d.ts
+app/.wrangler/
+app/.mf/
+*.log
+/tmp/*.log
+.DS_Store
+.idea/
+.vscode/
+*.swp
